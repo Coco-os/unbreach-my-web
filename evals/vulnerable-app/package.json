@@ -1,0 +1,16 @@
+{
+  "name": "ubmw-vulnerable-app",
+  "version": "0.0.1",
+  "private": true,
+  "description": "!!! DANGER: DELIBERATELY VULNERABLE PROJECT FOR THE UNBREACH-MY-WEB EVALS. DO NOT INSTALL, RUN OR DEPLOY. ONE DEPENDENCY DOES NOT EXIST AND ANOTHER IS A TYPOSQUAT ON PURPOSE. !!!",
+  "WARNING": "DO NOT RUN npm install IN THIS FOLDER. See ../expected.md.",
+  "main": "server.js",
+  "dependencies": {
+    "express": "^4.19.2",
+    "multer": "^1.4.5-lts.1",
+    "mysql2": "^3.9.0",
+    "cookie-parser": "^1.4.6",
+    "expres": "^1.0.0",
+    "ubmw-package-invented-by-an-llm": "^2.1.0"
+  }
+}

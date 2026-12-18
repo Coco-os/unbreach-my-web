@@ -1,0 +1,228 @@
+# Local unbreach-my-web rules for semgrep.
+# They work offline. They complement (not replace) the p/ rulesets from the registry.
+rules:
+  # ------------------------------------------------------------ JS / TS ---
+  - id: ubmw-js-sql-concat
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "A05 SQL injection: query built by concatenating or interpolating data. Use parameters (?) or the ORM."
+    patterns:
+      - pattern-either:
+          - pattern: $DB.query("..." + $X, ...)
+          - pattern: $DB.query("..." + $X + "...", ...)
+          - pattern: $DB.execute("..." + $X + "...", ...)
+          - pattern: $DB.query(`...${$X}...`, ...)
+          - pattern: $DB.execute("..." + $X, ...)
+          - pattern: $DB.execute(`...${$X}...`, ...)
+          - pattern: $DB.raw("..." + $X, ...)
+          - pattern: $DB.raw(`...${$X}...`, ...)
+          - pattern: $DB.$queryRawUnsafe(...)
+          - pattern: $DB.$executeRawUnsafe(...)
+
+  - id: ubmw-js-innerhtml
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: "A05 XSS: assignment to innerHTML/outerHTML or insertAdjacentHTML. Use textContent or sanitise with DOMPurify."
+    pattern-either:
+      - pattern: $E.innerHTML = $X
+      - pattern: $E.outerHTML = $X
+      - pattern: $E.insertAdjacentHTML($P, $X)
+      - pattern: document.write($X)
+
+  - id: ubmw-js-dangerously-set-inner-html
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: "A05 XSS: dangerouslySetInnerHTML. Sanitise the content with DOMPurify."
+    pattern: <$T dangerouslySetInnerHTML={...} />
+
+  - id: ubmw-js-reflected-html
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "A05 Reflected XSS: HTML built from request data is sent back."
+    patterns:
+      - pattern-either:
+          - pattern: $RES.send("..." + $REQ.$P.$F + ...)
+          - pattern: $RES.send("..." + $REQ.$P.$F)
+          - pattern: $RES.send(`...${$REQ.$P.$F}...`)
+      - metavariable-regex:
+          metavariable: $P
+          regex: ^(query|body|params|headers|cookies)$
+
+  - id: ubmw-js-weak-hash
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "A04 Weak hash (md5/sha1). For passwords use argon2id or bcrypt."
+    pattern-either:
+      - pattern: crypto.createHash("md5")
+      - pattern: crypto.createHash("sha1")
+
+  - id: ubmw-js-math-random-token
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: "A04 Math.random is not cryptographic. For tokens use crypto.randomBytes or crypto.randomUUID."
+    pattern: Math.random()
+
+  - id: ubmw-js-cors-reflect-origin
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "A01 CORS: any origin is reflected together with Allow-Credentials."
+    patterns:
+      - pattern: $RES.setHeader("Access-Control-Allow-Origin", $REQ.headers.origin || ...)
+
+  - id: ubmw-js-open-redirect
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "A01 Open redirect: redirect to a destination taken from the request. Validate against an allowlist or relative paths."
+    patterns:
+      - pattern-either:
+          - pattern: $RES.redirect($REQ.$P.$F)
+          - pattern: $RES.redirect($CODE, $REQ.$P.$F)
+      - metavariable-regex:
+          metavariable: $P
+          regex: ^(query|body|params)$
+
+  - id: ubmw-js-ssrf-fetch
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "A06 SSRF: request to a URL that comes from the user. Validate scheme and host, block private IPs and metadata."
+    patterns:
+      - pattern-either:
+          - pattern: fetch($REQ.$P.$F, ...)
+          - pattern: axios.get($REQ.$P.$F, ...)
+          - pattern: axios($REQ.$P.$F, ...)
+          - pattern: got($REQ.$P.$F, ...)
+      - metavariable-regex:
+          metavariable: $P
+          regex: ^(query|body|params)$
+
+  - id: ubmw-js-error-stack-to-client
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: "A02/A10 The stack trace or error is sent to the client. Generic message to the client, details to the log."
+    pattern-either:
+      - pattern: $RES.send($ERR.stack)
+      - pattern: $RES.status($C).send($ERR.stack)
+      - pattern: $RES.json($ERR.stack)
+      - pattern: "$RES.status($C).json({..., stack: $ERR.stack, ...})"
+
+  - id: ubmw-js-cookie-flags
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: "A07 Cookie without options: add httpOnly, secure and sameSite."
+    pattern: $RES.cookie($NAME, $VAL)
+
+  - id: ubmw-js-mass-assignment
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: "A01 Mass assignment: the whole body is saved into the model. Use an allowlist of fields."
+    pattern-either:
+      - pattern: $DB.query("=~/SET/", [$REQ.body, ...], ...)
+      - pattern: Object.assign($M, $REQ.body)
+      - pattern: $MODEL.create($REQ.body)
+      - pattern: $MODEL.update($REQ.body, ...)
+      - pattern: $MODEL.findByIdAndUpdate($ID, $REQ.body, ...)
+
+  - id: ubmw-js-upload-original-name
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "A08 Uploads: the original file name is used. Generate a random name and validate the type by magic bytes."
+    pattern: $CB(null, $FILE.originalname)
+
+  - id: ubmw-js-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "A08 eval/new Function with dynamic data."
+    pattern-either:
+      - pattern: eval($X)
+      - pattern: new Function(...)
+
+  - id: ubmw-js-child-process
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: "A05 Operating system command execution: check that no user data reaches it."
+    pattern-either:
+      - pattern: require("child_process").exec(...)
+      - pattern: $CP.exec($CMD + $X, ...)
+      - pattern: $CP.exec(`...${$X}...`, ...)
+      - pattern: $CP.execSync($CMD + $X, ...)
+
+  - id: ubmw-js-hardcoded-db-password
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "A04 Credential written in the code. Move it to environment variables and rotate it."
+    patterns:
+      - pattern: |
+          {..., password: "$PW", ...}
+      - metavariable-regex:
+          metavariable: $PW
+          regex: ^.{4,}$
+
+  # --------------------------------------------------------------- PHP ---
+  - id: ubmw-php-sql-concat
+    languages: [php]
+    severity: ERROR
+    message: "A05 SQL injection: query with concatenated variables. Use prepared statements or $wpdb->prepare."
+    pattern-either:
+      - pattern: $DB->query("..." . $X . "...")
+      - pattern: $DB->query("..." . $X)
+      - pattern: mysqli_query($C, "..." . $X . "...")
+      - pattern: mysqli_query($C, "..." . $X)
+
+  - id: ubmw-php-echo-request
+    languages: [php]
+    severity: ERROR
+    message: "A05 XSS: user input is printed without escaping. Use htmlspecialchars or esc_html."
+    pattern-either:
+      - pattern: echo $_GET[...];
+      - pattern: echo $_POST[...];
+      - pattern: echo $_REQUEST[...];
+
+  - id: ubmw-php-unserialize
+    languages: [php]
+    severity: ERROR
+    message: "A08 unserialize of user data."
+    pattern-either:
+      - pattern: unserialize($_GET[...])
+      - pattern: unserialize($_POST[...])
+      - pattern: unserialize($_COOKIE[...])
+
+  - id: ubmw-php-md5-password
+    languages: [php]
+    severity: ERROR
+    message: "A04 md5/sha1 for passwords. Use password_hash with PASSWORD_ARGON2ID or PASSWORD_DEFAULT."
+    pattern-either:
+      - pattern: md5($_POST[...])
+      - pattern: sha1($_POST[...])
+
+  # ------------------------------------------------------------ Python ---
+  - id: ubmw-py-sql-format
+    languages: [python]
+    severity: ERROR
+    message: "A05 SQL injection: query with an f-string, % or concatenation. Use parameters."
+    pattern-either:
+      - pattern: $C.execute(f"...")
+      - pattern: $C.execute("..." % $X)
+      - pattern: $C.execute("..." + $X)
+      - pattern: $C.execute("...".format(...))
+
+  - id: ubmw-py-unsafe-deserialize
+    languages: [python]
+    severity: ERROR
+    message: "A08 Unsafe deserialisation (pickle, or yaml.load without SafeLoader)."
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: yaml.load($X)
+
+  - id: ubmw-py-shell-true
+    languages: [python]
+    severity: WARNING
+    message: "A05 subprocess with shell=True: command injection risk."
+    pattern: subprocess.$F(..., shell=True, ...)
+
+  - id: ubmw-py-debug-true
+    languages: [python]
+    severity: WARNING
+    message: "A02 DEBUG enabled. It must be disabled in production."
+    pattern-either:
+      - pattern: DEBUG = True
+      - pattern: $APP.run(..., debug=True, ...)

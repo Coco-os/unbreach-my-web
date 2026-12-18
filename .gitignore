@@ -1,0 +1,11 @@
+# Audit outputs (they may contain findings about real projects)
+security-audit/
+
+# Never ignore the planted .env of the eval app: it is one of the test cases
+!evals/vulnerable-app/.env
+
+# Local clutter
+.DS_Store
+__pycache__/
+*.pyc
+node_modules/
