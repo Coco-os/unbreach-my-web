@@ -2,7 +2,7 @@
 
 A full pre-deploy security audit for your own or a client's website. It is a skill for Claude.
 
-> Recommended soundtrack while auditing: [Il Divo - Unbreak My Heart](https://www.youtube.com/watch?v=DJNzmNB48no).
+> Recommended soundtrack while auditing: [Toni Braxton - Unbreak My Heart](https://www.youtube.com/watch?v=p2Rch6WvPJE&list=RDp2Rch6WvPJE&start_radio=1).
 
 > [!CAUTION]
 > **`evals/vulnerable-app/` IS DELIBERATELY VULNERABLE.** It exists only to test that the skill finds the bugs planted in it. **Do not install its dependencies, do not run it, do not deploy it and do not copy code from it.** Its `package.json` lists a package that does not exist and another with a typosquatted name on purpose. All secrets in it are fake.
